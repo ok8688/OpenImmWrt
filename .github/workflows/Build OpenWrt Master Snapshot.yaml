@@ -1801,6 +1801,53 @@ jobs:
           exit 0
           EOF
           chmod 755 openwrt/package/base-files/files/etc/uci-defaults/98-drop-video-repo
+
+      - name: Enable Software Flow Offloading
+        run: |
+          set -euo pipefail
+          echo "▶️ [Step] Enabling software flow offloading on first boot..."
+          mkdir -p openwrt/package/base-files/files/etc/uci-defaults
+          cat > openwrt/package/base-files/files/etc/uci-defaults/97-flow-offloading <<'EOF'
+          #!/bin/sh
+          # Template-injected: enable software flow offloading (nftables
+          # flowtable). Option name is flow_offloading in current fw4;
+          # the old flow_offload name is unknown and ignored. Verified
+          # live 2026-11-30: forward chain carries
+          # `meta l4proto { tcp, udp } flow add @ft`. Benefits direct
+          # forwarded traffic; proxied traffic terminates locally and
+          # is unaffected.
+          uci set firewall.@defaults[0].flow_offloading='1'
+          uci commit firewall
+          exit 0
+          EOF
+          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/97-flow-offloading
+
+      - name: Enable Upload-Only SQM (cake)
+        run: |
+          set -euo pipefail
+          echo "▶️ [Step] Enabling upload-only SQM (cake) on first boot..."
+          mkdir -p openwrt/package/base-files/files/etc/uci-defaults
+          cat > openwrt/package/base-files/files/etc/uci-defaults/96-sqm-upload-only <<'EOF'
+          #!/bin/sh
+          # Template-injected: upload-only SQM (cake) on the PPPoE WAN.
+          # Waveform 2026-11-30 (via VM100): grade C, upload active +72ms,
+          # download active +29ms. Shape upload only at 95M (95% of the
+          # 100M line); download '0' disables ingress shaping (verified
+          # in sqm-scripts functions.sh: DOWNLINK -ne 0 gates ingress).
+          # option interface takes a DEVICE name (pppoe-wan), not the
+          # logical 'wan' (run-openwrt.sh passes it verbatim to start-sqm,
+          # which checks /sys/class/net/<iface>).
+          uci set sqm.@queue[0].interface='pppoe-wan'
+          uci set sqm.@queue[0].download='0'
+          uci set sqm.@queue[0].upload='95000'
+          uci set sqm.@queue[0].qdisc='cake'
+          uci set sqm.@queue[0].script='piece_of_cake.qos'
+          uci set sqm.@queue[0].enabled='1'
+          uci commit sqm
+          /etc/init.d/sqm enable
+          exit 0
+          EOF
+          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/96-sqm-upload-only
           
       - name: Generate Cache Variables
         id: var
@@ -1911,6 +1958,8 @@ jobs:
             echo "CONFIG_PACKAGE_kmod-nft-offload=y"
             echo "CONFIG_PACKAGE_kmod-nft-fullcone=y"
             echo "CONFIG_GRUB_TIMEOUT=\"0\""
+            echo "CONFIG_PACKAGE_luci-app-sqm=y"
+            echo "CONFIG_PACKAGE_sqm-scripts=y"
             echo "CONFIG_PACKAGE_block-mount=n"
             echo "CONFIG_PACKAGE_automount=n"
             echo "CONFIG_PACKAGE_luci-app-fstab=n"
@@ -1952,7 +2001,7 @@ jobs:
           echo "✅ Xray positive capability audit passed"
           
           echo "=== 🔒 Common Required Package Config Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
             COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
           fi
@@ -2010,7 +2059,7 @@ jobs:
           echo "✅ Chinese LuCI config audit passed"
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
             COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
           fi
@@ -2201,7 +2250,7 @@ jobs:
           echo "✅ Final Chinese LuCI manifest audit passed"
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
             COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
           fi
