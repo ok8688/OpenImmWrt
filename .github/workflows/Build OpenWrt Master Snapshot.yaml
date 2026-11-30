@@ -1824,45 +1824,6 @@ jobs:
           EOF
           chmod 755 openwrt/package/base-files/files/etc/uci-defaults/97-flow-offloading
 
-      - name: Enable Upload-Only SQM (cake)
-        run: |
-          set -euo pipefail
-          echo "▶️ [Step] Enabling upload-only SQM (cake) on first boot..."
-          mkdir -p openwrt/package/base-files/files/etc/uci-defaults
-          cat > openwrt/package/base-files/files/etc/uci-defaults/96-sqm-upload-only <<'EOF'
-          #!/bin/sh
-          # Template-injected: upload-only SQM (cake) on the PPPoE WAN.
-          # Waveform 2026-11-30 (via VM100): grade C, upload active +72ms,
-          # download active +29ms. Shape upload only at 120M: SQM-off test
-          # 2026-11-30 05:31 HKT peaked at 129.19M, so 120M is ~93% of the
-          # real ceiling; verified live 2026-11-30 05:36 HKT (ISP platform,
-          # upload 120.79M, flat curve, grade A held at 110M with +0ms).
-          # Download '0' disables ingress shaping (verified in sqm-scripts
-          # functions.sh: DOWNLINK -ne 0 gates ingress).
-          # option interface takes a DEVICE name (pppoe-wan), not the
-          # logical 'wan' (run-openwrt.sh passes it verbatim to start-sqm,
-          # which checks /sys/class/net/<iface>).
-          uci set sqm.@queue[0].interface='pppoe-wan'
-          uci set sqm.@queue[0].download='0'
-          uci set sqm.@queue[0].upload='120000'
-          # Link layer: Ethernet + overhead 44 + mpu 84 (OpenWrt wiki SQM
-          # page, Fiber entry; verified live 2026-11-30 04:46 HKT on VM102:
-          # tc shows "noatm overhead 44 mpu 84"). NOTE: sqm-scripts reads
-          # the MPU from option tcMPU, NOT mpu (run-openwrt.sh); and the
-          # overhead field must carry the full wire framing (~44B), as
-          # sqm-scripts never passes linklayer ethernet to cake.
-          uci set sqm.@queue[0].linklayer='ethernet'
-          uci set sqm.@queue[0].overhead='44'
-          uci set sqm.@queue[0].tcMPU='84'
-          uci set sqm.@queue[0].qdisc='cake'
-          uci set sqm.@queue[0].script='piece_of_cake.qos'
-          uci set sqm.@queue[0].enabled='1'
-          uci commit sqm
-          /etc/init.d/sqm enable
-          exit 0
-          EOF
-          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/96-sqm-upload-only
-          
       - name: Generate Cache Variables
         id: var
         run: |
