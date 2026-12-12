@@ -3,7 +3,6 @@ name: Build ImmWrt Master Snapshot
 env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
-  INCLUDE_ARGON_CONFIG: "false"
   CACHE_NS: snapshot
   RELEASE_TAG_PREFIX: SNAPSHOT
   RELEASE_TITLE: "ImmWrt SNAPSHOT Experimental"
@@ -119,12 +118,26 @@ jobs:
           cd openwrt
           
           echo "▶️ [Step] Updating base feeds..."
+          # =====================================================
+          # Vantage feed (all four lines, promoted 2026-12-10)
+          # Vantage repo is a feed (5 packages in subdirs), not a
+          # single package, so it cannot be cloned into
+          # package/ directly. Add as src-git feed BEFORE update -a
+          # so `feeds update -a` picks it up; `feeds install -a`
+          # then stages luci-theme-vantage / luci-app-vantage /
+          # luci-app-vantage-traffic.
+          # =====================================================
+          [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          grep -q '^src-git vantage ' feeds.conf || echo 'src-git vantage https://github.com/anothaDev/luci-theme-vantage.git' >> feeds.conf
+          grep -q '^src-git vantage https://github.com/anothaDev/luci-theme-vantage.git$' feeds.conf || { echo "ERROR: failed to add vantage feed"; exit 1; }
+          # =====================================================
+
           retry timeout 35m ./scripts/feeds update -a
           
           # ✅ 終極物理防護 - 徹底切斷舊版供應鏈，並嚴格拔除不要的插件
-          ./scripts/feeds uninstall luci-app-passwall xray-core sing-box smartdns luci-app-smartdns luci-app-fstab luci-app-plugins luci-theme-argon luci-app-argon-config || true
-          rm -rf feeds/luci/applications/luci-app-passwall feeds/packages/net/xray-core feeds/packages/net/sing-box feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns feeds/luci/applications/luci-app-fstab feeds/luci/applications/luci-app-plugins feeds/luci/themes/luci-theme-argon feeds/luci/applications/luci-app-argon-config
-          rm -rf package/feeds/luci/luci-app-passwall package/feeds/packages/xray-core package/feeds/packages/sing-box package/feeds/packages/smartdns package/feeds/luci/luci-app-smartdns package/feeds/luci/luci-app-fstab package/feeds/luci/luci-app-plugins package/feeds/luci/luci-theme-argon package/feeds/luci/luci-app-argon-config
+          ./scripts/feeds uninstall luci-app-passwall xray-core sing-box smartdns luci-app-smartdns luci-app-fstab luci-app-plugins || true
+          rm -rf feeds/luci/applications/luci-app-passwall feeds/packages/net/xray-core feeds/packages/net/sing-box feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns feeds/luci/applications/luci-app-fstab feeds/luci/applications/luci-app-plugins
+          rm -rf package/feeds/luci/luci-app-passwall package/feeds/packages/xray-core package/feeds/packages/sing-box package/feeds/packages/smartdns package/feeds/luci/luci-app-smartdns package/feeds/luci/luci-app-fstab package/feeds/luci/luci-app-plugins
           
           echo "▶️ [Step] Cloning Passwall ecosystem (Latest Upstream)..."
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git package/openwrt-passwall-packages'
@@ -133,8 +146,6 @@ jobs:
           echo "▶️ [Step] Cloning luci-app-smartdns from pymumu upstream (replaces feeds copy)..."
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/pymumu/luci-app-smartdns.git package/luci-app-smartdns'
 
-          echo "▶️ [Step] Cloning luci-theme-argon from jerrykuku upstream (replaces feeds copy)..."
-          retry bash -c 'timeout 20m git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon'
             
           # =====================================================
           # 🦀 Master Rust Transplant：Ubuntu 24.04 / LTS Toolchain Compatibility
@@ -375,14 +386,14 @@ jobs:
             done | sort
           } > ../feeds.snapshot.txt
 
-      - name: Inject OpenWrt Backup Tool (ib v2.0)
+      - name: Inject OpenWrt Backup Tool (ib v2.2)
         run: |
           set -e
           mkdir -p openwrt/package/base-files/files/usr/bin
           cat << 'IB_SCRIPT' > openwrt/package/base-files/files/usr/bin/ib
           #!/bin/sh
 
-          VERSION="2.0"
+          VERSION="2.2"
           readonly VERSION
 
           BACKUP_DIR="${IBB_BACKUP_DIR:-/root}"
@@ -424,7 +435,9 @@ jobs:
           readonly REQUIRED_FILES
 
           OPTIONAL_FILES="
-          /etc/config/argon
+          /etc/config/vantage
+          /etc/config/vantage_theme
+          /etc/config/sqm
           /etc/smartdns/custom.conf
           /etc/passwall/rules/direct_host
           /etc/passwall/rules/direct_ip
@@ -502,7 +515,9 @@ jobs:
                   /etc/config/smartdns|\
                   /etc/config/system|\
                   /etc/crontabs/root|\
-                  /etc/config/argon|\
+                  /etc/config/vantage|\
+                  /etc/config/vantage_theme|\
+                  /etc/config/sqm|\
                   /etc/smartdns/custom.conf|\
                   /etc/passwall/rules/direct_host|\
                   /etc/passwall/rules/direct_ip|\
@@ -1609,21 +1624,21 @@ jobs:
           IB_SCRIPT
           chmod 755 openwrt/package/base-files/files/usr/bin/ib
           sh -n openwrt/package/base-files/files/usr/bin/ib || { echo "ERROR: ib script syntax check failed"; exit 1; }
-          grep -q 'VERSION="2.0"' openwrt/package/base-files/files/usr/bin/ib || { echo "ERROR: ib VERSION marker missing"; exit 1; }
+          grep -q 'VERSION="2.2"' openwrt/package/base-files/files/usr/bin/ib || { echo "ERROR: ib VERSION marker missing"; exit 1; }
 
-      - name: Set Argon as Default Theme
+      - name: Set Vantage as Default Theme
         run: |
           set -euo pipefail
-          echo "▶️ [Step] Setting Argon as the default LuCI theme on first boot..."
+          echo "▶️ [Step] Setting Vantage as the default LuCI theme on first boot..."
           mkdir -p openwrt/package/base-files/files/etc/uci-defaults
-          cat > openwrt/package/base-files/files/etc/uci-defaults/99-argon-default-theme <<'EOF'
+          cat > openwrt/package/base-files/files/etc/uci-defaults/99-vantage-default-theme <<'EOF'
           #!/bin/sh
-          # Template-injected: boot into Argon by default.
-          uci set luci.main.mediaurlbase='/luci-static/argon'
+          # Template-injected: boot into Vantage by default.
+          uci set luci.main.mediaurlbase='/luci-static/vantage'
           uci commit luci
           exit 0
           EOF
-          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/99-argon-default-theme
+          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/99-vantage-default-theme
           
       - name: Drop ImmortalWrt Video Repo (404)
         run: |
@@ -1644,7 +1659,52 @@ jobs:
           exit 0
           EOF
           chmod 755 openwrt/package/base-files/files/etc/uci-defaults/98-drop-video-repo
-          
+
+      - name: Enable Software Flow Offloading
+        run: |
+          set -euo pipefail
+          echo "▶️ [Step] Enabling software flow offloading on first boot..."
+          mkdir -p openwrt/package/base-files/files/etc/uci-defaults
+          cat > openwrt/package/base-files/files/etc/uci-defaults/97-flow-offloading <<'EOF'
+          #!/bin/sh
+          # Template-injected: enable software flow offloading (nftables
+          # flowtable). Option name is flow_offloading in current fw4;
+          # the old flow_offload name is unknown and ignored. Verified
+          # live 2026-11-30: forward chain carries
+          # `meta l4proto { tcp, udp } flow add @ft`. Benefits direct
+          # forwarded traffic; proxied traffic terminates locally and
+          # is unaffected.
+          uci set firewall.@defaults[0].flow_offloading='1'
+          uci commit firewall
+          exit 0
+          EOF
+          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/97-flow-offloading
+
+      - name: Add Vantage Signed Repository (Online Upgrade)
+        run: |
+          set -euo pipefail
+          echo "▶️ [Step] Adding Vantage signed repository for online upgrades..."
+          mkdir -p openwrt/package/base-files/files/etc/uci-defaults
+          cat > openwrt/package/base-files/files/etc/uci-defaults/96-vantage-repo <<'EOF'
+          #!/bin/sh
+          # Template-injected: Vantage signed apk repository, so the
+          # theme can be upgraded online via System -> Software
+          # (luci-app-package-manager) between firmware builds.
+          # Key sha256 c8a6c83e...2157 per upstream README (2026-12-12).
+          mkdir -p /etc/apk/keys /etc/apk/repositories.d
+          cat > /etc/apk/keys/vantage-signing.pem <<'KEY'
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaYxoR96zkmtacI4rr3gU6L9GWdQ
+          TjRuSwRFMbZpw7dPEJ7WbjFjX5hV9AcCCt6ElU5UkQ5rmN1UayprNv3vQA==
+          -----END PUBLIC KEY-----
+          KEY
+          repo='https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb'
+          touch /etc/apk/repositories.d/customfeeds.list
+          grep -qxF "$repo" /etc/apk/repositories.d/customfeeds.list || echo "$repo" >> /etc/apk/repositories.d/customfeeds.list
+          exit 0
+          EOF
+          chmod 755 openwrt/package/base-files/files/etc/uci-defaults/96-vantage-repo
+
       - name: Generate Cache Variables
         id: var
         run: |
@@ -1725,11 +1785,12 @@ jobs:
             echo "CONFIG_PACKAGE_luci-app-ddns=y"
             echo "CONFIG_PACKAGE_luci-i18n-ddns-zh-cn=y"
             echo "CONFIG_PACKAGE_ddns-scripts-cloudflare=y"
-            echo "CONFIG_PACKAGE_luci-theme-argon=y"
-            if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
-              echo "CONFIG_PACKAGE_luci-app-argon-config=y"
-            fi
-            echo "CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-theme-vantage=y"
+            echo "CONFIG_PACKAGE_luci-app-vantage=y"
+            echo "CONFIG_PACKAGE_luci-app-vantage-traffic=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-traffic-zh-cn=y"
             echo "CONFIG_PACKAGE_luci-i18n-base-zh-cn=y"
             echo "CONFIG_PACKAGE_qemu-ga=y"
             echo "CONFIG_PACKAGE_input-support=y"
@@ -1752,6 +1813,9 @@ jobs:
             echo "CONFIG_VIRTIO_NET=y"
             echo "CONFIG_VIRTIO_BLK=y"
             echo "CONFIG_PACKAGE_kmod-nft-offload=y"
+            echo "CONFIG_PACKAGE_luci-app-sqm=y"
+            echo "CONFIG_PACKAGE_sqm-scripts=y"
+            echo "CONFIG_PACKAGE_openssh-sftp-server=y"
             echo "CONFIG_PACKAGE_block-mount=n"
             echo "CONFIG_PACKAGE_automount=n"
             echo "CONFIG_PACKAGE_luci-app-fstab=n"
@@ -1792,10 +1856,7 @@ jobs:
           echo "✅ Xray positive capability audit passed"
           
           echo "=== 🔒 Common Required Package Config Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload"
-          if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
-            COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
-          fi
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING FROM CONFIG: $p"; exit 1; }
           done
@@ -1850,10 +1911,7 @@ jobs:
           echo "✅ Chinese LuCI config audit passed"
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload"
-          if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
-            COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
-          fi
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING AFTER DEFCONFIG: $p"; exit 1; }
           done
@@ -2041,10 +2099,7 @@ jobs:
           echo "✅ Final Chinese LuCI manifest audit passed"
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-argon luci-i18n-argon-config-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr kmod-nft-offload"
-          if [ "${INCLUDE_ARGON_CONFIG}" = "true" ]; then
-            COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES luci-app-argon-config"
-          fi
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             if ! grep -Eq "(^|[[:space:]])${p}([[:space:]]|$)" release_assets/installed-packages.txt; then
               echo "❌ REQUIRED COMMON PACKAGE MISSING FROM FINAL MANIFEST: $p"
@@ -2143,7 +2198,8 @@ jobs:
             - **顯式宣告 APK**：在設定檔中明確宣告 `CONFIG_USE_APK=y`，鎖定底層套件管理架構。
             - **三重防線審計**：Defconfig、Post-Defconfig、最終 Manifest 階段強制檢查，杜絕 `block-mount`、`automount`、`luci-app-fstab`、`luci-app-plugins`${{ env.INCLUDE_XRAY != 'true' && '、`xray-core`' || '' }} 任何形式的依賴回歸。
             - **PassWall 最新主幹同步**：即時拉取最新 `openwrt-passwall` 與 `openwrt-passwall-packages`。
-            - **備份引擎**：內建 `ib v2.0`，解耦套件強依賴，跨版本配置恢復安全。
+            - **備份引擎**：內建 `ib v2.2`，解耦套件強依賴，跨版本配置恢復安全。
+            - **預設主題**：Vantage 1.3.4＋ per-device traffic（experimental），設定由 `ib v2.2` 備份；已預置 Vantage 簽名倉庫，可經 System → Software 在線升級主題。
             - **網路核心擴展**：完整嵌入 `WireGuard` 核心套件、官方 `wireguard-tools`、`luci-proto-wireguard` 及 `qrencode` (QR Code 支援)。
             - **自癒架構 (SDC v1.4)**：Makefile 直接解析預期檔名；強制清除同名舊 dl 壓縮包消滅 Stale Cache；精準相容 ERE 賦值；SDC 可觀測性日誌。
             - **極致溯源與環境決定性**：`openwrt_release` 提取範圍限縮至 `target-x86_64_musl`；4G Swap 建立流程免疫 Runner Drift。
