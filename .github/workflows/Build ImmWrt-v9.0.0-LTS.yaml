@@ -1701,6 +1701,13 @@ jobs:
           repo='https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb'
           touch /etc/apk/repositories.d/customfeeds.list
           grep -qxF "$repo" /etc/apk/repositories.d/customfeeds.list || echo "$repo" >> /etc/apk/repositories.d/customfeeds.list
+          # The build-time vantage feed leaves a distfeeds entry pointing
+          # at the distro server, which never publishes it (404 on every
+          # apk update, same class as the video repo). The signed repo
+          # above is the real source; drop the distfeeds line.
+          if [ -f /etc/apk/repositories.d/distfeeds.list ]; then
+            sed -i '/\/vantage\//d' /etc/apk/repositories.d/distfeeds.list
+          fi
           exit 0
           EOF
           chmod 755 openwrt/package/base-files/files/etc/uci-defaults/96-vantage-repo
