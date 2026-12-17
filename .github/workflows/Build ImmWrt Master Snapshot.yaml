@@ -1715,8 +1715,8 @@ jobs:
       - name: Generate Cache Variables
         id: var
         run: |
-          echo "dl_key=dl-${{ env.CACHE_NS }}-${{ hashFiles('feeds.snapshot.txt') }}" >> $GITHUB_OUTPUT
-          echo "ccache_key=ccache-${{ env.CACHE_NS }}-${{ hashFiles('feeds.snapshot.txt') }}" >> $GITHUB_OUTPUT
+          echo "dl_key=dl-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
+          echo "ccache_key=ccache-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
 
       - name: Restore Cache (dl)
         uses: actions/cache/restore@v6
@@ -2212,7 +2212,7 @@ jobs:
             - **網路核心擴展**：完整嵌入 `WireGuard` 核心套件、官方 `wireguard-tools`、`luci-proto-wireguard` 及 `qrencode` (QR Code 支援)。
             - **自癒架構 (SDC v1.4)**：Makefile 直接解析預期檔名；強制清除同名舊 dl 壓縮包消滅 Stale Cache；精準相容 ERE 賦值；SDC 可觀測性日誌。
             - **極致溯源與環境決定性**：`openwrt_release` 提取範圍限縮至 `target-x86_64_musl`；4G Swap 建立流程免疫 Runner Drift。
-            - **快取綱要嚴格隔離**：`dl-${{ env.CACHE_NS }}-` / `ccache-${{ env.CACHE_NS }}-` 前綴搭配 `feeds.snapshot.txt` 雜湊鎖定。
+            - **快取綱要嚴格隔離**：`dl-${{ env.CACHE_NS }}-` / `ccache-${{ env.CACHE_NS }}-` 前綴搭配每次運行編號，restore 取最新一份、save 寫返最新狀態，提高命中率。
             - **編譯加速**：DL cache 與 ccache 先恢復，再執行 SDC v1.4；避免 SDC 下載結果被舊 DL cache 覆蓋。
             - **x86 block-mount 根因修復**：移除 x86 `automount` 並精準移除 `include/target.mk` 的 `DEFAULT_PACKAGES.tweak` 直接 `block-mount` 注入。
             ${{ env.INCLUDE_XRAY != 'true' && '- **Xray 動態執行期解耦**：已從源碼級物理拔除 `xray-core` 編譯依賴（繞過 LTS 凍結 Go 工具鏈與最新 Xray 源碼的編譯衝突）。**刷入後請前往 PassWall →「App 更新」頁面線上下載 Xray 核心二進位檔。**' || '- **Full TLS 能力保留**：`xray-core`、`sing-box` 與 `luci-app-passwall` 均以 Defconfig + Final Manifest 正向驗證。' }}
