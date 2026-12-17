@@ -1717,6 +1717,7 @@ jobs:
         run: |
           echo "dl_key=dl-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
           echo "ccache_key=ccache-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
+          echo "gobuild_key=gobuild-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
 
       - name: Restore Cache (dl)
         uses: actions/cache/restore@v6
@@ -1735,6 +1736,15 @@ jobs:
           restore-keys: |
             ccache-${{ env.CACHE_NS }}-
             
+      - name: Restore Cache (go-build)
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            openwrt/tmp/go-build
+          key: ${{ steps.var.outputs.gobuild_key }}
+          restore-keys: |
+            gobuild-${{ env.CACHE_NS }}-
+
       - name: Stable Drift Control (SDC v1.4 Final)
         run: |
           set -euo pipefail
@@ -2067,6 +2077,15 @@ jobs:
         with:
           path: ~/.ccache
           key: ${{ steps.var.outputs.ccache_key }}
+
+      - name: Save Cache (go-build)
+        uses: actions/cache/save@v6
+        if: success() && !cancelled()
+        continue-on-error: true
+        with:
+          path: |
+            openwrt/tmp/go-build
+          key: ${{ steps.var.outputs.gobuild_key }}
 
       - name: Validate & Final Packaging
         run: |
