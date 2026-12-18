@@ -213,30 +213,18 @@ jobs:
           # =====================================================
 
           # =====================================================
-          # Rust: download prebuilt LLVM instead of building it
-          # (official line only). Official lang/rust sets
-          # llvm.download-ci-llvm=false, so every build compiles
-          # LLVM from source (~2h; build #1 Rust took 2h58m vs
-          # ImmortalWrt max 1h14m; build #2 stayed slow on a warm
-          # cache, so this is structural, not a cache effect).
-          # ImmortalWrt's lang/rust (same 1.96.1, same hash) sets
-          # download-ci-llvm=true + x.py --ci false (GitHub
-          # Actions sets CI=true; without the explicit false,
-          # x.py would stay in CI mode). Two seds mirror
-          # ImmortalWrt exactly; the greps fail-loud if either
-          # edit misses. This replaces the deleted Rust transplant
-          # step (step 3): same effect on the LLVM setting,
-          # without cloning the ImmortalWrt packages repo. Runs
-          # after feeds update, before feeds install.
-          # NOTE: raw string - the seds carry backslash escapes
+          # Rust: build LLVM from source (official line only).
+          # CI LLVM artifact for 1.96.1 deleted upstream (404,
+          # verified 2026-12-18); ImmortalWrt a8bb6e78 disabled
+          # ci-llvm download for same reason. Keep only the
+          # x.py --ci false sed (GitHub Actions sets CI=true).
+          # # NOTE: raw string - the seds carry backslash escapes
           # (\t, \\, \n) that must reach the shell untouched.
           # =====================================================
-          echo "[Step] Patching lang/rust to download prebuilt LLVM (mirror ImmortalWrt)..."
-          sed -i 's|--set=llvm\.download-ci-llvm=false|--set=llvm.download-ci-llvm=true|' feeds/packages/lang/rust/Makefile
+          echo "[Step] Patching lang/rust x.py --ci false (CI LLVM artifact gone upstream, build LLVM from source)..."
           sed -i 's|^\t\$(PYTHON) \$(HOST_BUILD_DIR)/x\.py \\$|\t$(PYTHON) $(HOST_BUILD_DIR)/x.py \\\n\t\t--ci false \\|' feeds/packages/lang/rust/Makefile
-          grep -qF -- '--set=llvm.download-ci-llvm=true' feeds/packages/lang/rust/Makefile || { echo "ERROR: failed to set download-ci-llvm=true in lang/rust Makefile"; exit 1; }
           grep -qF -- '--ci false' feeds/packages/lang/rust/Makefile || { echo "ERROR: failed to add --ci false to lang/rust Makefile"; exit 1; }
-          echo "lang/rust patched: prebuilt LLVM download enabled"
+          echo "lang/rust patched: --ci false, LLVM from source"
           # =====================================================
 
           retry bash -c 'set -o pipefail; timeout 35m ./scripts/feeds install -a -f'
