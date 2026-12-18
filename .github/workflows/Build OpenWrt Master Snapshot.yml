@@ -1863,6 +1863,7 @@ jobs:
           echo "dl_key=dl-${{ env.CACHE_NS }}-${{ hashFiles('feeds.snapshot.txt') }}" >> $GITHUB_OUTPUT
           echo "ccache_key=ccache-${{ env.CACHE_NS }}-${{ hashFiles('feeds.snapshot.txt') }}" >> $GITHUB_OUTPUT
           echo "gobuild_key=gobuild-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
+          echo "sccache_key=sccache-${{ env.CACHE_NS }}-${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
 
       - name: Restore Cache (dl)
         uses: actions/cache/restore@v6
@@ -1889,6 +1890,15 @@ jobs:
           key: ${{ steps.var.outputs.gobuild_key }}
           restore-keys: |
             gobuild-${{ env.CACHE_NS }}-
+
+      - name: Restore Cache (sccache)
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            openwrt/.sccache
+          key: ${{ steps.var.outputs.sccache_key }}
+          restore-keys: |
+            sccache-${{ env.CACHE_NS }}-
 
       - name: Stable Drift Control (SDC v1.4 Final)
         run: |
@@ -1943,6 +1953,7 @@ jobs:
             echo "CONFIG_DEVEL=y"
             echo "CONFIG_RUST_TOOLCHAINOPTS=y"
             echo "CONFIG_RUST_TOOLCHAIN_NONE=y"
+            echo "CONFIG_RUST_SCCACHE=y"
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
             echo "CONFIG_PACKAGE_ca-certificates=y"
@@ -2241,6 +2252,15 @@ jobs:
           path: |
             openwrt/tmp/go-build
           key: ${{ steps.var.outputs.gobuild_key }}
+
+      - name: Save Cache (sccache)
+        uses: actions/cache/save@v6
+        if: success() && !cancelled()
+        continue-on-error: true
+        with:
+          path: |
+            openwrt/.sccache
+          key: ${{ steps.var.outputs.sccache_key }}
 
       - name: Validate & Final Packaging
         run: |
