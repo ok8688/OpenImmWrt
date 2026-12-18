@@ -2169,10 +2169,12 @@ jobs:
               exit 1
             fi
             # --- 失敗分類 2：編譯類 → 只對失敗的 package 做 verbose（有界輸出，不再全量 world） ---
-            FAILED_PKG=$(grep -m1 -oE "ERROR: package/[^ ]+( \[host\])? failed to build" ../logs_build.log | sed -E 's/^ERROR: //; s/ \[host\]//; s/ failed to build$//' || true)
+            FAILED_LINE=$(grep -m1 -oE "ERROR: package/[^ ]+( \[host\])? failed to build" ../logs_build.log || true)
+            FAILED_PKG=$(echo "$FAILED_LINE" | sed -E 's/^ERROR: //; s/ \[host\]//; s/ failed to build$//')
+            case "$FAILED_LINE" in *"[host]"*) FAILED_TARGET="$FAILED_PKG/host-compile";; *) FAILED_TARGET="$FAILED_PKG/compile";; esac
             if [ -n "$FAILED_PKG" ]; then
               echo "🎯 失敗 package: $FAILED_PKG，單獨 verbose 重編定位（輸出有界）..."
-              if make "$FAILED_PKG/compile" -j1 V=s > ../logs_pkg_debug.log 2>&1; then
+              if make "$FAILED_TARGET" -j1 V=s > ../logs_pkg_debug.log 2>&1; then
                 echo "✅ $FAILED_PKG 單編通過（疑似並行抖動），恢復 world 繼續..."
                 if make -j$(nproc) 2>&1 | tee ../logs_build_resume.log | tail -n 40; then
                   FAST_BUILD_STATUS="SUCCESS (Recovered)"
