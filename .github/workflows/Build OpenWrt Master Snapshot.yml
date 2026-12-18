@@ -2169,7 +2169,7 @@ jobs:
               exit 1
             fi
             # --- 失敗分類 2：編譯類 → 只對失敗的 package 做 verbose（有界輸出，不再全量 world） ---
-            FAILED_PKG=$(grep -m1 -oE "ERROR: package/[^ ]+ failed to build" ../logs_build.log | sed -E 's/^ERROR: //; s/ failed to build$//' || true)
+            FAILED_PKG=$(grep -m1 -oE "ERROR: package/[^ ]+( \[host\])? failed to build" ../logs_build.log | sed -E 's/^ERROR: //; s/ \[host\]//; s/ failed to build$//' || true)
             if [ -n "$FAILED_PKG" ]; then
               echo "🎯 失敗 package: $FAILED_PKG，單獨 verbose 重編定位（輸出有界）..."
               if make "$FAILED_PKG/compile" -j1 V=s > ../logs_pkg_debug.log 2>&1; then
