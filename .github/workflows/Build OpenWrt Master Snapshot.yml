@@ -212,21 +212,6 @@ jobs:
           echo "fullcone stack staged: firewall4 patch $(wc -l < package/network/config/firewall4/patches/001-firewall4-add-support-for-fullcone-nat.patch) lines, nftables patch $(wc -l < package/network/utils/nftables/patches/002-nftables-add-fullcone-expression-support.patch) lines, libnftnl patch $(wc -l < package/libs/libnftnl/patches/001-libnftnl-add-fullcone-expression-support.patch) lines, fullconenat-nft package + 2 patches"
           # =====================================================
 
-          # =====================================================
-          # Rust: build LLVM from source (official line only).
-          # CI LLVM artifact for 1.96.1 deleted upstream (404,
-          # verified 2026-12-18); ImmortalWrt a8bb6e78 disabled
-          # ci-llvm download for same reason. Keep only the
-          # x.py --ci false sed (GitHub Actions sets CI=true).
-          # # NOTE: raw string - the seds carry backslash escapes
-          # (\t, \\, \n) that must reach the shell untouched.
-          # =====================================================
-          echo "[Step] Patching lang/rust x.py --ci false (CI LLVM artifact gone upstream, build LLVM from source)..."
-          sed -i 's|^\t\$(PYTHON) \$(HOST_BUILD_DIR)/x\.py \\$|\t$(PYTHON) $(HOST_BUILD_DIR)/x.py \\\n\t\t--ci false \\|' feeds/packages/lang/rust/Makefile
-          grep -qF -- '--ci false' feeds/packages/lang/rust/Makefile || { echo "ERROR: failed to add --ci false to lang/rust Makefile"; exit 1; }
-          echo "lang/rust patched: --ci false, LLVM from source"
-          # =====================================================
-
           retry bash -c 'set -o pipefail; timeout 35m ./scripts/feeds install -a -f'
           # =====================================================
           # LuCI overview: add CPU usage (%) (official line only)
