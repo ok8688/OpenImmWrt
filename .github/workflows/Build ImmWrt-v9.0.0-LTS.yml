@@ -1745,6 +1745,7 @@ jobs:
           restore-keys: |
             gobuild-${{ env.CACHE_NS }}-
 
+
       - name: Stable Drift Control (SDC v1.4 Final)
         run: |
           set -euo pipefail
@@ -1793,11 +1794,7 @@ jobs:
               echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=n"
             fi
             echo "CONFIG_PACKAGE_sing-box=y"
-            echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y"
-            echo "CONFIG_PACKAGE_shadowsocks-rust-sslocal=y"
-            echo "CONFIG_DEVEL=y"
-            echo "CONFIG_RUST_TOOLCHAINOPTS=y"
-            echo "CONFIG_RUST_TOOLCHAIN_NONE=y"
+            echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
             echo "CONFIG_PACKAGE_ca-certificates=y"
@@ -1880,7 +1877,7 @@ jobs:
           echo "✅ Xray positive capability audit passed"
           
           echo "=== 🔒 Common Required Package Config Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview shadowsocks-rust-sslocal ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING FROM CONFIG: $p"; exit 1; }
           done
@@ -1935,7 +1932,7 @@ jobs:
           echo "✅ Chinese LuCI config audit passed"
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview shadowsocks-rust-sslocal ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING AFTER DEFCONFIG: $p"; exit 1; }
           done
@@ -2009,10 +2006,12 @@ jobs:
               exit 1
             fi
             # --- 失敗分類 2：編譯類 → 只對失敗的 package 做 verbose（有界輸出，不再全量 world） ---
-            FAILED_PKG=$(grep -m1 -oE "ERROR: package/[^ ]+ failed to build" ../logs_build.log | sed -E 's/^ERROR: //; s/ failed to build$//' || true)
+            FAILED_LINE=$(grep -m1 -oE "ERROR: package/[^ ]+( \[host\])? failed to build" ../logs_build.log || true)
+            FAILED_PKG=$(echo "$FAILED_LINE" | sed -E 's/^ERROR: //; s/ \[host\]//; s/ failed to build$//')
+            case "$FAILED_LINE" in *"[host]"*) FAILED_TARGET="$FAILED_PKG/host/compile";; *) FAILED_TARGET="$FAILED_PKG/compile";; esac
             if [ -n "$FAILED_PKG" ]; then
               echo "🎯 失敗 package: $FAILED_PKG，單獨 verbose 重編定位（輸出有界）..."
-              if make "$FAILED_PKG/compile" -j1 V=s > ../logs_pkg_debug.log 2>&1; then
+              if make "$FAILED_TARGET" -j1 V=s > ../logs_pkg_debug.log 2>&1; then
                 echo "✅ $FAILED_PKG 單編通過（疑似並行抖動），恢復 world 繼續..."
                 if make -j$(nproc) 2>&1 | tee ../logs_build_resume.log | tail -n 40; then
                   FAST_BUILD_STATUS="SUCCESS (Recovered)"
@@ -2092,6 +2091,7 @@ jobs:
             openwrt/tmp/go-build
           key: ${{ steps.var.outputs.gobuild_key }}
 
+
       - name: Validate & Final Packaging
         run: |
           set -euo pipefail
@@ -2132,7 +2132,7 @@ jobs:
           echo "✅ Final Chinese LuCI manifest audit passed"
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview shadowsocks-rust-sslocal ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
           for p in $COMMON_REQUIRED_PACKAGES; do
             if ! grep -Eq "(^|[[:space:]])${p}([[:space:]]|$)" release_assets/installed-packages.txt; then
               echo "❌ REQUIRED COMMON PACKAGE MISSING FROM FINAL MANIFEST: $p"
