@@ -3,6 +3,7 @@ name: Build OpenWrt Master Snapshot
 env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
+  INCLUDE_SS_RUST: "true"
   CACHE_NS: openwrt-master
   RELEASE_TAG_PREFIX: openwrt-master
   RELEASE_TITLE: "OpenWrt Master Snapshot Experimental"
@@ -1924,7 +1925,15 @@ jobs:
               echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=n"
             fi
             echo "CONFIG_PACKAGE_sing-box=y"
-            echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
+            if [ "${INCLUDE_SS_RUST}" = "true" ]; then
+              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y"
+              echo "CONFIG_PACKAGE_shadowsocks-rust-sslocal=y"
+              echo "CONFIG_DEVEL=y"
+              echo "CONFIG_RUST_TOOLCHAINOPTS=y"
+              echo "CONFIG_RUST_TOOLCHAIN_PREBUILT=y"
+            else
+              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
+            fi
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
             echo "CONFIG_PACKAGE_ca-certificates=y"
@@ -2011,6 +2020,7 @@ jobs:
           
           echo "=== 🔒 Common Required Package Config Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING FROM CONFIG: $p"; exit 1; }
           done
@@ -2066,6 +2076,7 @@ jobs:
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING AFTER DEFCONFIG: $p"; exit 1; }
           done
@@ -2266,6 +2277,7 @@ jobs:
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             if ! grep -Eq "(^|[[:space:]])${p}([[:space:]]|$)" release_assets/installed-packages.txt; then
               echo "❌ REQUIRED COMMON PACKAGE MISSING FROM FINAL MANIFEST: $p"
