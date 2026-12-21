@@ -3,7 +3,7 @@ name: Build OpenWrt Master Snapshot
 env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
-  INCLUDE_SS_RUST: "true"
+  INCLUDE_SS_RUST: "false"
   CACHE_NS: openwrt-master
   RELEASE_TAG_PREFIX: openwrt-master
   RELEASE_TITLE: "OpenWrt Master Snapshot Experimental"
@@ -2235,6 +2235,25 @@ jobs:
             openwrt/tmp/go-build
           key: ${{ steps.var.outputs.gobuild_key }}
 
+
+      - name: Cleanup Old Caches
+        if: success() && !cancelled()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 每輪 save 新 key，舊 cache 累積爆 10GB 上限會俾 GitHub 淘汰，
+          # ccache 最易中招（2026-12-22 IW Snapshot 238 分鐘根因）。
+          # 每種前綴只留最新一份，舊嘅即刻刪。
+          for prefix in "dl-${CACHE_NS}-" "ccache-${CACHE_NS}-" "gobuild-${CACHE_NS}-"; do
+            gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 \
+              --json id,key,createdAt \
+              --jq 'sort_by(.createdAt) | .[:-1][] | .id' \
+            | while read -r id; do
+                [ -n "$id" ] && gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true
+              done
+          done
+          echo "✅ Old caches cleaned (kept newest per prefix)"
 
       - name: Validate & Final Packaging
         run: |
