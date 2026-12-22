@@ -1809,6 +1809,14 @@ jobs:
               echo "CONFIG_DEVEL=y"
               echo "CONFIG_RUST_TOOLCHAINOPTS=y"
               echo "CONFIG_RUST_TOOLCHAIN_PREBUILT=y"
+              # TOOLCHAINOPTS 可見後四個伴生開關上游 default y，BUILD_BINDGEN
+              # select USE_LLVM_BUILD 拖出 tools/llvm-bpf 源碼編譯（b98 實測 93 分鐘）。
+              # 無 kernel Rust／Mesa／smartdns-ui，全部熄；KERNEL_RUST 唔熄會
+              # 重新 select BUILD_BINDGEN。
+              echo "CONFIG_KERNEL_RUST=n"
+              echo "CONFIG_BUILD_BINDGEN=n"
+              echo "CONFIG_USE_CBINDGEN=n"
+              echo "CONFIG_USE_CORROSION=n"
             fi
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
