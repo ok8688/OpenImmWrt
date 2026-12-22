@@ -33,7 +33,7 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
       CCACHE_DIR: /home/runner/.ccache
       CCACHE_COMPRESS: 1
-      CCACHE_MAXSIZE: 8G
+      CCACHE_MAXSIZE: 3G
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_SLOPPINESS: time_macros,file_macro
 
@@ -1878,32 +1878,6 @@ jobs:
             gobuild-${{ env.CACHE_NS }}-
 
 
-      - name: Stable Drift Control (SDC v1.4 Final)
-        run: |
-          set -euo pipefail
-          cd openwrt
-          echo "▶️ [Step] Running SDC v1.4 AFTER DL cache restore..."
-          source /tmp/sdc.sh
-          sync_hash "sing-box" "package/openwrt-passwall-packages/sing-box/Makefile"
-          if [ "${INCLUDE_XRAY}" = "true" ]; then
-          sync_hash "xray-core" "package/openwrt-passwall-packages/xray-core/Makefile"
-          fi
-          set -e
-          echo "🔒 [SDC v1.4] Adaptive mode completed after cache restore"
-          {
-            echo "=== 🧬 BASELINE PATCHSET ==="
-            echo "Ubuntu Runner: ubuntu-26.04"
-            echo "OpenWrt Branch: master"
-            cat ../rust-package.info 2>/dev/null || true
-            echo "Block-mount: official .router default has no block-mount; no tweak patch needed"
-            XRAY_MAKEFILE="package/openwrt-passwall-packages/xray-core/Makefile"
-            if [ -f "$XRAY_MAKEFILE" ]; then
-              echo "Xray Package Definition: $(grep -E '^[[:space:]]*PKG_VERSION[[:space:]]*[:?]?=' "$XRAY_MAKEFILE" | head -n 1 || echo unknown)"
-            else
-              echo "Xray Package Definition: missing"
-            fi
-          } > ../baseline.patchset.info
-
       - name: Generate Core Config
         run: |
           set -euo pipefail
@@ -1997,6 +1971,7 @@ jobs:
             echo "CONFIG_PACKAGE_luci-app-fstab=n"
             echo "CONFIG_PACKAGE_luci-app-plugins=n"
             echo "CONFIG_CCACHE=y"
+            echo "CONFIG_CCACHE_DIR=\"/home/runner/.ccache\""
             echo "CONFIG_BUILD_LOG=y"
           } > .config
           grep -Eq "^CONFIG_GRUB_TIMEOUT=\"0\"$" .config || { echo "❌ GRUB_TIMEOUT NOT SET IN CONFIG"; exit 1; }
@@ -2110,9 +2085,42 @@ jobs:
           done
           echo "✅ Post-defconfig Xray capability audit passed"
 
+          if [ "${RUST_PREBUILT}" = "true" ] || [ "${INCLUDE_SS_RUST}" = "true" ]; then
+            grep -Eq '^CONFIG_USE_LLVM_BUILD=y$' .config && { echo "❌ USE_LLVM_BUILD unexpectedly enabled (would build tools/llvm-bpf)"; exit 1; }
+            grep -Eq '^CONFIG_RUST_TOOLCHAIN_PREBUILT=y$' .config || { echo "❌ RUST_TOOLCHAIN_PREBUILT missing"; exit 1; }
+            grep -Eq '^CONFIG_CCACHE_DIR="/home/runner/.ccache"$' .config || { echo "❌ CCACHE_DIR mismatch"; exit 1; }
+            echo "✅ Rust prebuilt / no-llvm-bpf / ccache-dir audit passed"
+          fi
+
           ./scripts/diffconfig.sh > ../logs_diffconfig.txt
           gzip -9f -c .config > ../logs_full.config.gz
           
+      - name: Stable Drift Control (SDC v1.4 Final)
+        run: |
+          set -euo pipefail
+          cd openwrt
+          echo "▶️ [Step] Running SDC v1.4 AFTER DL cache restore..."
+          source /tmp/sdc.sh
+          sync_hash "sing-box" "package/openwrt-passwall-packages/sing-box/Makefile"
+          if [ "${INCLUDE_XRAY}" = "true" ]; then
+          sync_hash "xray-core" "package/openwrt-passwall-packages/xray-core/Makefile"
+          fi
+          set -e
+          echo "🔒 [SDC v1.4] Adaptive mode completed after cache restore"
+          {
+            echo "=== 🧬 BASELINE PATCHSET ==="
+            echo "Ubuntu Runner: ubuntu-26.04"
+            echo "OpenWrt Branch: master"
+            cat ../rust-package.info 2>/dev/null || true
+            echo "Block-mount: official .router default has no block-mount; no tweak patch needed"
+            XRAY_MAKEFILE="package/openwrt-passwall-packages/xray-core/Makefile"
+            if [ -f "$XRAY_MAKEFILE" ]; then
+              echo "Xray Package Definition: $(grep -E '^[[:space:]]*PKG_VERSION[[:space:]]*[:?]?=' "$XRAY_MAKEFILE" | head -n 1 || echo unknown)"
+            else
+              echo "Xray Package Definition: missing"
+            fi
+          } > ../baseline.patchset.info
+
       - name: Build Firmware
         run: |
           set -euo pipefail
