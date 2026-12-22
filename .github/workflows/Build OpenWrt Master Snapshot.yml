@@ -3,7 +3,7 @@ name: Build OpenWrt Master Snapshot
 env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
-  INCLUDE_SS_RUST: "false"
+  INCLUDE_SS_RUST: "true"
   RUST_PREBUILT: "false"
   CACHE_NS: openwrt-master
   RELEASE_TAG_PREFIX: openwrt-master
@@ -137,13 +137,38 @@ jobs:
           retry timeout 35m ./scripts/feeds update -a
           
           # ✅ 終極物理防護 - 徹底切斷舊版供應鏈，並嚴格拔除不要的插件
-          ./scripts/feeds uninstall luci-app-passwall xray-core sing-box smartdns luci-app-smartdns || true
-          rm -rf feeds/luci/applications/luci-app-passwall feeds/packages/net/xray-core feeds/packages/net/sing-box feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns
-          rm -rf package/feeds/luci/luci-app-passwall package/feeds/packages/xray-core package/feeds/packages/sing-box package/feeds/packages/smartdns package/feeds/luci/luci-app-smartdns
+          ./scripts/feeds uninstall luci-app-passwall xray-core sing-box shadowsocks-rust smartdns luci-app-smartdns || true
+          rm -rf feeds/luci/applications/luci-app-passwall feeds/packages/net/xray-core feeds/packages/net/sing-box feeds/packages/net/shadowsocks-rust feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns
+          rm -rf package/feeds/luci/luci-app-passwall package/feeds/packages/xray-core package/feeds/packages/sing-box package/feeds/packages/shadowsocks-rust package/feeds/packages/smartdns package/feeds/luci/luci-app-smartdns
           
           echo "▶️ [Step] Cloning Passwall ecosystem (Latest Upstream)..."
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git package/openwrt-passwall-packages'
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall.git package/openwrt-passwall'
+
+          # ss-rust vendor tarball (David Mandy 2026-12-23): core rust-package.mk
+          # 存在時改用 cargo-vendor-github，下載時生成 vendor tarball，
+          # cargo 維持 --offline。只喺 INCLUDE_SS_RUST=true 時生效。
+          if [ "${INCLUDE_SS_RUST}" = "true" ] && [ -f include/rust-package.mk ]; then
+            echo "▶️ [Step] Rewriting shadowsocks-rust Makefile for cargo-vendor-github..."
+            python3 - <<'PYEOF'
+          import pathlib, re, sys
+          mf = pathlib.Path('package/openwrt-passwall-packages/shadowsocks-rust/Makefile')
+          t = mf.read_text()
+          if 'cargo-vendor-github' in t:
+              print('already vendor, skip'); sys.exit(0)
+          m = re.search(r'^PKG_HASH:=([0-9a-f]{64})$', t, re.M)
+          if not m: sys.exit('PKG_HASH not found')
+          vendor_hash = m.group(1)
+          t = re.sub(r'^PKG_SOURCE:=.*$', 'PKG_SOURCE_PROTO:=cargo-vendor-github\nPKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-vendor.tar.zst', t, flags=re.M)
+          t = re.sub(r'^PKG_SOURCE_URL:=.*$', 'PKG_SOURCE_URL:=@OPENWRT\nPKG_VENDOR_REPO:=shadowsocks/shadowsocks-rust\nPKG_VENDOR_TAG:=v$(PKG_VERSION)\nPKG_VENDOR_HASH:=' + vendor_hash, t, flags=re.M)
+          t = re.sub(r'^PKG_HASH:=.*$', 'PKG_HASH:=skip', t, flags=re.M)
+          # David Mandy 2026-12-23: core rust-package.mk 路徑少咗 libstd-rust 依賴
+          t = t.replace('DEPENDS:=$$(RUST_ARCH_DEPENDS)', 'DEPENDS:=$$(RUST_ARCH_DEPENDS) +libstd-rust')
+          mf.write_text(t)
+          print('shadowsocks-rust Makefile rewritten for cargo-vendor-github')
+          PYEOF
+            grep -E 'PKG_SOURCE|PKG_VENDOR|PKG_HASH' package/openwrt-passwall-packages/shadowsocks-rust/Makefile
+          fi
 
           echo "▶️ [Step] Cloning luci-app-smartdns from pymumu upstream (replaces feeds copy)..."
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/pymumu/luci-app-smartdns.git package/luci-app-smartdns'
@@ -2063,6 +2088,14 @@ jobs:
             grep -Eq "^${cfg}=y$" .config || { echo "❌ REQUIRED CHINESE CONFIG MISSING: $cfg"; exit 1; }
           done
           echo "✅ Chinese LuCI config audit passed"
+
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then
+            echo "--- ss-rust diagnostic: .config symbols ---"
+            grep -E 'shadowsocks|RUST|libstd' .config || true
+            echo "--- ss-rust diagnostic: package metadata ---"
+            grep -n -A12 'config PACKAGE_shadowsocks-rust-sslocal' tmp/.config-package.in 2>/dev/null || echo "sslocal not in tmp/.config-package.in"
+            grep -rn 'shadowsocks-rust' tmp/info/.packageinfo-* 2>/dev/null | head -5 || true
+          fi
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload kmod-nft-fullcone luci-app-sqm sqm-scripts"
