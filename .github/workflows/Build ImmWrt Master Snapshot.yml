@@ -3,6 +3,8 @@ name: Build ImmWrt Master Snapshot
 env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
+  INCLUDE_SS_RUST: "false"
+  RUST_PREBUILT: "true"
   CACHE_NS: snapshot
   RELEASE_TAG_PREFIX: SNAPSHOT
   RELEASE_TITLE: "ImmWrt SNAPSHOT Experimental"
@@ -1794,7 +1796,20 @@ jobs:
               echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=n"
             fi
             echo "CONFIG_PACKAGE_sing-box=y"
-            echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
+            if [ "${INCLUDE_SS_RUST}" = "true" ]; then
+              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y"
+              echo "CONFIG_PACKAGE_shadowsocks-rust-sslocal=y"
+            else
+              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
+            fi
+            # smartdns include core rust-package.mk 無條件拖出 rust/host build depends；
+            # IW master 預設 toolchain None 會每輪源碼編 Rust（b97 實測 136 分鐘）。
+            # RUST_PREBUILT=true（只 IW Snapshot）開預編工具鏈避開；SS 開關獨立。
+            if [ "${RUST_PREBUILT}" = "true" ] || [ "${INCLUDE_SS_RUST}" = "true" ]; then
+              echo "CONFIG_DEVEL=y"
+              echo "CONFIG_RUST_TOOLCHAINOPTS=y"
+              echo "CONFIG_RUST_TOOLCHAIN_PREBUILT=y"
+            fi
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
             echo "CONFIG_PACKAGE_ca-certificates=y"
@@ -1842,6 +1857,7 @@ jobs:
             echo "CONFIG_PACKAGE_luci-app-fstab=n"
             echo "CONFIG_PACKAGE_luci-app-plugins=n"
             echo "CONFIG_CCACHE=y"
+            echo "CONFIG_BUILD_LOG=y"
           } > .config
           
           echo "=== 🇨🇳 Chinese LuCI Defconfig Audit ==="
@@ -1878,6 +1894,7 @@ jobs:
           
           echo "=== 🔒 Common Required Package Config Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING FROM CONFIG: $p"; exit 1; }
           done
@@ -1933,6 +1950,7 @@ jobs:
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING AFTER DEFCONFIG: $p"; exit 1; }
           done
@@ -1996,7 +2014,8 @@ jobs:
           FAST_BUILD_STATUS="SUCCESS"
           echo "▶️ [Step] Starting main compilation..."
           # v6 (2026-10-09): 明文 tee（消除 gzip 管線競態，失敗分類 grep 可靠），結束後再壓縮
-          if ! make -j$(nproc) 2>&1 | tee ../logs_build.log; then
+          ccache -z >/dev/null 2>&1 || true
+          if ! make -j$(nproc) 2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date -u +%H:%M:%S)" "$line"; done | tee ../logs_build.log; then
             # --- 失敗分類 1：tarball 下載類（hash 不符 / 鏡像 404）→ 直接結束，不刷屏 ---
             if grep -qE "No more mirrors to try|Hash of the downloaded file does not match" ../logs_build.log; then
               echo "❌ 下載階段失敗（非編譯錯誤），跳過 fallback，直接結束"
@@ -2050,6 +2069,8 @@ jobs:
 
           {
             ccache -s
+            echo -e "\n=== BUILD LOG FILES ==="
+            find logs -type f 2>/dev/null | wc -l
             echo -e "\n=== CCACHE DISK USAGE ==="
             df -h "$CCACHE_DIR"
           } > ../logs_ccache.info 2>&1 || echo "ccache unavailable" > ../logs_ccache.info
@@ -2092,6 +2113,25 @@ jobs:
           key: ${{ steps.var.outputs.gobuild_key }}
 
 
+      - name: Cleanup Old Caches
+        if: success() && !cancelled()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 每輪 save 新 key，舊 cache 累積爆 10GB 上限會俾 GitHub 淘汰，
+          # ccache 最易中招（2026-12-22 IW Snapshot 238 分鐘根因）。
+          # 每種前綴只留最新一份，舊嘅即刻刪。
+          for prefix in "dl-${CACHE_NS}-" "ccache-${CACHE_NS}-" "gobuild-${CACHE_NS}-"; do
+            gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 \
+              --json id,key,createdAt \
+              --jq 'sort_by(.createdAt) | .[:-1][] | .id' \
+            | while read -r id; do
+                [ -n "$id" ] && gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true
+              done
+          done
+          echo "✅ Old caches cleaned (kept newest per prefix)"
+
       - name: Validate & Final Packaging
         run: |
           set -euo pipefail
@@ -2133,6 +2173,7 @@ jobs:
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
           COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             if ! grep -Eq "(^|[[:space:]])${p}([[:space:]]|$)" release_assets/installed-packages.txt; then
               echo "❌ REQUIRED COMMON PACKAGE MISSING FROM FINAL MANIFEST: $p"
