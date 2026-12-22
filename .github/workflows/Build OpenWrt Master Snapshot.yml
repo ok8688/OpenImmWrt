@@ -4,6 +4,7 @@ env:
   IMMORTALWRT_VERSION: master
   INCLUDE_XRAY: "true"
   INCLUDE_SS_RUST: "false"
+  RUST_PREBUILT: "false"
   CACHE_NS: openwrt-master
   RELEASE_TAG_PREFIX: openwrt-master
   RELEASE_TITLE: "OpenWrt Master Snapshot Experimental"
@@ -1928,11 +1929,16 @@ jobs:
             if [ "${INCLUDE_SS_RUST}" = "true" ]; then
               echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y"
               echo "CONFIG_PACKAGE_shadowsocks-rust-sslocal=y"
+            else
+              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
+            fi
+            # smartdns include core rust-package.mk 無條件拖出 rust/host build depends；
+            # IW master 預設 toolchain None 會每輪源碼編 Rust（b97 實測 136 分鐘）。
+            # RUST_PREBUILT=true（只 IW Snapshot）開預編工具鏈避開；SS 開關獨立。
+            if [ "${RUST_PREBUILT}" = "true" ] || [ "${INCLUDE_SS_RUST}" = "true" ]; then
               echo "CONFIG_DEVEL=y"
               echo "CONFIG_RUST_TOOLCHAINOPTS=y"
               echo "CONFIG_RUST_TOOLCHAIN_PREBUILT=y"
-            else
-              echo "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n"
             fi
             echo "CONFIG_PACKAGE_geoview=y"
             echo "CONFIG_PACKAGE_ca-bundle=y"
@@ -1983,6 +1989,7 @@ jobs:
             echo "CONFIG_PACKAGE_luci-app-fstab=n"
             echo "CONFIG_PACKAGE_luci-app-plugins=n"
             echo "CONFIG_CCACHE=y"
+            echo "CONFIG_BUILD_LOG=y"
           } > .config
           grep -Eq "^CONFIG_GRUB_TIMEOUT=\"0\"$" .config || { echo "❌ GRUB_TIMEOUT NOT SET IN CONFIG"; exit 1; }
           
@@ -2140,7 +2147,8 @@ jobs:
           FAST_BUILD_STATUS="SUCCESS"
           echo "▶️ [Step] Starting main compilation..."
           # v6 (2026-10-09): 明文 tee（消除 gzip 管線競態，失敗分類 grep 可靠），結束後再壓縮
-          if ! make -j$(nproc) 2>&1 | tee ../logs_build.log; then
+          ccache -z >/dev/null 2>&1 || true
+          if ! make -j$(nproc) 2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date -u +%H:%M:%S)" "$line"; done | tee ../logs_build.log; then
             # --- 失敗分類 1：tarball 下載類（hash 不符 / 鏡像 404）→ 直接結束，不刷屏 ---
             if grep -qE "No more mirrors to try|Hash of the downloaded file does not match" ../logs_build.log; then
               echo "❌ 下載階段失敗（非編譯錯誤），跳過 fallback，直接結束"
@@ -2194,6 +2202,8 @@ jobs:
 
           {
             ccache -s
+            echo -e "\n=== BUILD LOG FILES ==="
+            find logs -type f 2>/dev/null | wc -l
             echo -e "\n=== CCACHE DISK USAGE ==="
             df -h "$CCACHE_DIR"
           } > ../logs_ccache.info 2>&1 || echo "ccache unavailable" > ../logs_ccache.info
