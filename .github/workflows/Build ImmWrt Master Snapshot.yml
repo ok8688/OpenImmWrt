@@ -179,13 +179,18 @@ jobs:
           # 直接取得 ImmortalWrt packages master 的 Rust package 定義。
           # =====================================================
           echo "▶️ [Step] Transplanting Rust package from ImmortalWrt packages master..."
-          rm -rf feeds/packages/lang/rust /tmp/packages-master
+          rm -rf /tmp/packages-master
           retry bash -c 'timeout 20m git clone --depth=1 --single-branch --branch master https://github.com/immortalwrt/packages.git /tmp/packages-master'
           RUST_PACKAGE_COMMIT="$(git -C /tmp/packages-master rev-parse HEAD)"
-          cp -a /tmp/packages-master/lang/rust feeds/packages/lang/rust
+          if [ -d /tmp/packages-master/lang/rust ]; then
+            rm -rf feeds/packages/lang/rust
+            cp -a /tmp/packages-master/lang/rust feeds/packages/lang/rust
+            echo "✅ Master Rust successfully transplanted: $RUST_PACKAGE_COMMIT"
+          else
+            echo "ℹ️ packages master 已無 lang/rust（Rust 已入 core），保留 feeds 版唔郁"
+          fi
           rm -rf /tmp/packages-master
           echo "ImmortalWrt packages Rust Commit: $RUST_PACKAGE_COMMIT" > ../rust-package.info
-          echo "✅ Master Rust successfully transplanted: $RUST_PACKAGE_COMMIT"
           # =====================================================
 
           # =====================================================
