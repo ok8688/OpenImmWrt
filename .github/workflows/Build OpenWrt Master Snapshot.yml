@@ -173,7 +173,33 @@ jobs:
           echo "▶️ [Step] Cloning luci-app-smartdns from pymumu upstream (replaces feeds copy)..."
           retry bash -c 'timeout 20m git clone --depth=1 https://github.com/pymumu/luci-app-smartdns.git package/luci-app-smartdns'
 
-            
+          # =====================================================
+          # 🔒 ustream-ssl 回歸釘版：2026-12-16 全量更新令 PassWall
+          # 組件更新頁首次入卡死／Bad Gateway（2026-12-24 實測確認，
+          # IW／OW master 兩線都有）。釘返 2026-03-01 版加 25.12
+          # 分支兩個安全 patch（001／002），即手動覆蓋嗰份 .so。
+          # 只喺 Makefile 日期係 2026-12-16 時生效，LTS 本身已係
+          # 2026-03-01 自動跳過；上游出新版修復後拆走呢段。
+          # =====================================================
+          if grep -q '^PKG_SOURCE_DATE:=2026-12-16' package/libs/ustream-ssl/Makefile; then
+            echo "▶️ [Step] Pinning ustream-ssl to 2026-03-01 + 25.12 security patches..."
+            sed -i \
+              -e 's|^PKG_RELEASE:=.*|PKG_RELEASE:=2|' \
+              -e 's|^PKG_SOURCE_DATE:=.*|PKG_SOURCE_DATE:=2026-03-01|' \
+              -e 's|^PKG_SOURCE_VERSION:=.*|PKG_SOURCE_VERSION:=99f1c0db5a729f615bc5114b3b52fd8ac8083f34|' \
+              -e 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=631ce829a510895cdf0bcfa48970e963e6c910ccd09718b90d85e455ec35f290|' \
+              package/libs/ustream-ssl/Makefile
+            mkdir -p package/libs/ustream-ssl/patches
+            retry bash -c 'timeout 5m curl -fsSL -o package/libs/ustream-ssl/patches/001-ustream-ssl-stop-connect-attempts-after-the-stream-w.patch https://raw.githubusercontent.com/openwrt/openwrt/openwrt-25.12/package/libs/ustream-ssl/patches/001-ustream-ssl-stop-connect-attempts-after-the-stream-w.patch'
+            retry bash -c 'timeout 5m curl -fsSL -o package/libs/ustream-ssl/patches/002-ustream-ssl-do-not-send-pending-data-to-a-peer-rejec.patch https://raw.githubusercontent.com/openwrt/openwrt/openwrt-25.12/package/libs/ustream-ssl/patches/002-ustream-ssl-do-not-send-pending-data-to-a-peer-rejec.patch'
+            grep -E 'PKG_RELEASE|PKG_SOURCE_DATE|PKG_SOURCE_VERSION|PKG_MIRROR_HASH' package/libs/ustream-ssl/Makefile
+            ls package/libs/ustream-ssl/patches/
+            echo "✅ ustream-ssl pinned to 2026-03-01 + security patches"
+          else
+            echo "ℹ️ ustream-ssl 非 2026-12-16 版，唔釘版"
+          fi
+          # =====================================================
+
 
 
 
