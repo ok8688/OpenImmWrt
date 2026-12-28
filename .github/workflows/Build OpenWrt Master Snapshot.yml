@@ -170,8 +170,8 @@ jobs:
             grep -E 'PKG_SOURCE|PKG_VENDOR|PKG_HASH' package/openwrt-passwall-packages/shadowsocks-rust/Makefile
           fi
 
-          echo "▶️ [Step] Cloning luci-app-smartdns from pymumu upstream (replaces feeds copy)..."
-          retry bash -c 'timeout 20m git clone --depth=1 https://github.com/pymumu/luci-app-smartdns.git package/luci-app-smartdns'
+          echo "▶️ [Step] Cloning luci-app-smartdns from smartdns upstream (replaces feeds copy)..."
+          retry bash -c 'timeout 20m git clone --depth=1 https://github.com/smartdns/luci-app-smartdns.git package/luci-app-smartdns'
 
             
 
