@@ -1790,9 +1790,9 @@ jobs:
             echo "CONFIG_TARGET_IMAGES_GZIP=y"
             echo "CONFIG_USE_APK=y"
             echo "CONFIG_PACKAGE_luci=y"
-            echo "CONFIG_LUCI_LANG_zh_Hans=y"
+            echo "CONFIG_LUCI_LANG_zh_Hant=y"
             echo "CONFIG_PACKAGE_luci-app-passwall=y"
-            echo "CONFIG_PACKAGE_luci-i18n-passwall-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-passwall-zh-tw=y"
             if [ "${INCLUDE_XRAY}" = "true" ]; then
               echo "CONFIG_PACKAGE_xray-core=y"
             else
@@ -1827,19 +1827,19 @@ jobs:
             echo "CONFIG_PACKAGE_ca-certificates=y"
             echo "CONFIG_PACKAGE_smartdns=y"
             echo "CONFIG_PACKAGE_luci-app-smartdns=y"
-            echo "CONFIG_PACKAGE_luci-i18n-smartdns-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-smartdns-zh-tw=y"
             echo "CONFIG_PACKAGE_luci-app-ddns=y"
-            echo "CONFIG_PACKAGE_luci-i18n-ddns-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-ddns-zh-tw=y"
             echo "CONFIG_PACKAGE_ddns-scripts-cloudflare=y"
             echo "CONFIG_PACKAGE_luci-theme-vantage=y"
             echo "CONFIG_PACKAGE_luci-app-vantage=y"
             echo "CONFIG_PACKAGE_luci-app-vantage-traffic=y"
-            echo "CONFIG_PACKAGE_luci-i18n-vantage-zh-cn=y"
-            echo "CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-cn=y"
-            echo "CONFIG_PACKAGE_luci-i18n-vantage-traffic-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-zh-tw=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-theme-zh-tw=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-traffic-zh-tw=y"
             echo "CONFIG_PACKAGE_luci-app-vantage-updater=y"
-            echo "CONFIG_PACKAGE_luci-i18n-vantage-updater-zh-cn=y"
-            echo "CONFIG_PACKAGE_luci-i18n-base-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-vantage-updater-zh-tw=y"
+            echo "CONFIG_PACKAGE_luci-i18n-base-zh-tw=y"
             echo "CONFIG_PACKAGE_qemu-ga=y"
             echo "CONFIG_PACKAGE_input-support=y"
             echo "CONFIG_PACKAGE_irqbalance=y"
@@ -1850,7 +1850,7 @@ jobs:
             echo "CONFIG_PACKAGE_kmod-crypto-kpp=y"
             echo "CONFIG_PACKAGE_kmod-crypto-lib-chacha20poly1305=y"
             echo "CONFIG_PACKAGE_luci-app-advanced-reboot=y"
-            echo "CONFIG_PACKAGE_luci-i18n-advanced-reboot-zh-cn=y"
+            echo "CONFIG_PACKAGE_luci-i18n-advanced-reboot-zh-tw=y"
             echo "CONFIG_PACKAGE_htop=y"
             echo "CONFIG_PACKAGE_ethtool=y"
             echo "CONFIG_PACKAGE_nano=y"
@@ -1862,6 +1862,7 @@ jobs:
             echo "CONFIG_VIRTIO_BLK=y"
             echo "CONFIG_PACKAGE_kmod-nft-offload=y"
             echo "CONFIG_PACKAGE_luci-app-sqm=y"
+            echo "CONFIG_PACKAGE_luci-i18n-sqm-zh-tw=y"
             echo "CONFIG_PACKAGE_sqm-scripts=y"
             echo "CONFIG_PACKAGE_openssh-sftp-server=y"
             echo "CONFIG_PACKAGE_block-mount=n"
@@ -1874,7 +1875,7 @@ jobs:
           } > .config
           
           echo "=== 🇨🇳 Chinese LuCI Defconfig Audit ==="
-          for cfg in CONFIG_PACKAGE_luci CONFIG_LUCI_LANG_zh_Hans CONFIG_PACKAGE_luci-i18n-base-zh-cn; do
+          for cfg in CONFIG_PACKAGE_luci CONFIG_LUCI_LANG_zh_Hant CONFIG_PACKAGE_luci-i18n-base-zh-tw; do
             grep -Eq "^${cfg}=y$" .config || { echo "❌ REQUIRED CHINESE LUCI CONFIG MISSING: $cfg"; exit 1; }
           done
           echo "✅ Chinese LuCI defconfig audit passed"
@@ -1906,7 +1907,7 @@ jobs:
           echo "✅ Xray positive capability audit passed"
           
           echo "=== 🔒 Common Required Package Config Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-tw sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-tw luci-app-ddns luci-i18n-ddns-zh-tw ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-tw luci-i18n-vantage-theme-zh-tw luci-i18n-vantage-traffic-zh-tw luci-app-vantage-updater luci-i18n-vantage-updater-zh-tw luci-i18n-base-zh-tw qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-tw htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-i18n-sqm-zh-tw luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING FROM CONFIG: $p"; exit 1; }
@@ -1956,7 +1957,7 @@ jobs:
           echo "✅ Post-defconfig forbidden package audit passed"
 
           echo "=== 🇨🇳 Chinese LuCI Audit ==="
-          for cfg in CONFIG_LUCI_LANG_zh_Hans CONFIG_PACKAGE_luci-i18n-base-zh-cn; do
+          for cfg in CONFIG_LUCI_LANG_zh_Hant CONFIG_PACKAGE_luci-i18n-base-zh-tw; do
             grep -Eq "^${cfg}=y$" .config || { echo "❌ REQUIRED CHINESE CONFIG MISSING: $cfg"; exit 1; }
           done
           echo "✅ Chinese LuCI config audit passed"
@@ -1970,7 +1971,7 @@ jobs:
           fi
 
           echo "=== 🔒 Post-Defconfig Common Required Package Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-tw sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-tw luci-app-ddns luci-i18n-ddns-zh-tw ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-tw luci-i18n-vantage-theme-zh-tw luci-i18n-vantage-traffic-zh-tw luci-app-vantage-updater luci-i18n-vantage-updater-zh-tw luci-i18n-base-zh-tw qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-tw htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-i18n-sqm-zh-tw luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             grep -Eq "^CONFIG_PACKAGE_${p}=y$" .config || { echo "❌ REQUIRED COMMON PACKAGE MISSING AFTER DEFCONFIG: $p"; exit 1; }
@@ -2219,14 +2220,14 @@ jobs:
           echo "✅ Final manifest package audit passed"
 
           echo "=== 🇨🇳 Final Chinese LuCI Manifest Audit ==="
-          grep -Eq "(^|[[:space:]])luci-i18n-base-zh-cn([[:space:]]|$)" release_assets/installed-packages.txt || {
+          grep -Eq "(^|[[:space:]])luci-i18n-base-zh-tw([[:space:]]|$)" release_assets/installed-packages.txt || {
             echo "❌ CHINESE LUCI BASE PACKAGE MISSING FROM FINAL MANIFEST"
             exit 1
           }
           echo "✅ Final Chinese LuCI manifest audit passed"
           
           echo "=== 🔒 Common Required Package Final Manifest Audit ==="
-          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-cn sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn luci-i18n-vantage-traffic-zh-cn luci-app-vantage-updater luci-i18n-vantage-updater-zh-cn luci-i18n-base-zh-cn qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-app-sqm sqm-scripts"
+          COMMON_REQUIRED_PACKAGES="luci luci-app-passwall luci-i18n-passwall-zh-tw sing-box geoview ca-bundle ca-certificates smartdns luci-app-smartdns luci-i18n-smartdns-zh-tw luci-app-ddns luci-i18n-ddns-zh-tw ddns-scripts-cloudflare luci-theme-vantage luci-app-vantage luci-app-vantage-traffic luci-i18n-vantage-zh-tw luci-i18n-vantage-theme-zh-tw luci-i18n-vantage-traffic-zh-tw luci-app-vantage-updater luci-i18n-vantage-updater-zh-tw luci-i18n-base-zh-tw qemu-ga irqbalance kmod-wireguard wireguard-tools luci-proto-wireguard qrencode kmod-crypto-kpp kmod-crypto-lib-chacha20poly1305 luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-tw htop nano curl ethtool wget-ssl unzip kmod-tcp-bbr openssh-sftp-server kmod-nft-offload luci-i18n-sqm-zh-tw luci-app-sqm sqm-scripts"
           if [ "${INCLUDE_SS_RUST}" = "true" ]; then COMMON_REQUIRED_PACKAGES="$COMMON_REQUIRED_PACKAGES shadowsocks-rust-sslocal"; fi
           for p in $COMMON_REQUIRED_PACKAGES; do
             if ! grep -Eq "(^|[[:space:]])${p}([[:space:]]|$)" release_assets/installed-packages.txt; then
